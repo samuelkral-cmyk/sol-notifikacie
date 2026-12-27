@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#030607">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SOL Predikcia">
+<title>SOL predikcia sviečok</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Forecast terminal after the reference screenshot: black glass, one cyan glow for the model, green/red only for candles.
+     Layout: status bar → the answer (signal + levels) → forecast chart → four tiles → BTC → model card → log. Single dark theme by choice. */
+  color-scheme: dark;
+  --bg: #030607;
+  --panel: #071113;
+  --panel-2: #0b1a1d;
+  --line: #142629;
+  --line-2: #1f3b3f;
+  --ink: #dcf1ed;
+  --ink-2: #93b3ae;
+  --ink-3: #5e7c78;
+  --cy: #35e0d0;
+  --up: #1fbf7f;
+  --down: #ef5b5b;
+  --warn: #f4b63f;
+  --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --display: 'Chakra Petch', 'JetBrains Mono', ui-monospace, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); }
+body {
+  font-family: var(--mono); font-size: 13px; line-height: 1.5; font-variant-numeric: tabular-nums; -webkit-text-size-adjust: 100%;
+  background: linear-gradient(118deg, transparent 0 38%, rgba(120, 200, 190, .035) 44%, transparent 52%), linear-gradient(118deg, transparent 0 62%, rgba(120, 200, 190, .025) 66%, transparent 71%), var(--bg);
+  background-attachment: fixed;
+}
+h1, h2, h3, p { margin: 0; }
+button { font: inherit; color: inherit; }
+a { color: var(--cy); }
+:focus-visible { outline: 2px solid var(--cy); outline-offset: 2px; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 0 14px 28px; }
+
+/* status bar */
+.bar { position: sticky; top: 0; z-index: 9; background: var(--bg); background: color-mix(in srgb, var(--bg) 88%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.bar .in { max-width: 1180px; margin: 0 auto; padding: 9px 14px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.dots { display: inline-flex; gap: 4px; }
+.dots i { width: 7px; height: 7px; transform: rotate(45deg); display: block; background: var(--cy); }
+.dots i:nth-child(2) { background: var(--warn); } .dots i:nth-child(3) { background: #c46bff; }
+.brand { font-weight: 700; letter-spacing: .08em; color: var(--cy); font-size: 12px; }
+.meta { color: var(--ink-3); font-size: 11px; }
+.live { font-size: 11px; color: var(--ink-2); white-space: nowrap; }
+.live::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--up); margin-right: 5px; vertical-align: 1px; animation: pulse 1.8s infinite; }
+.live.off::before { background: var(--warn); animation: none; }
+@keyframes pulse { 50% { opacity: .3; } }
+.last { margin-left: auto; font-size: 11px; color: var(--ink-3); white-space: nowrap; }
+.last b { color: var(--ink); font-size: 15px; margin-left: 4px; }
+
+/* notice */
+.notice { margin-top: 12px; border: 1px solid color-mix(in srgb, var(--warn) 55%, transparent); background: color-mix(in srgb, var(--warn) 7%, var(--panel)); border-radius: 8px; padding: 11px 13px; display: grid; gap: 8px; }
+.notice b { color: var(--warn); }
+.notice .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* controls */
+.ctrl { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 12px 0 0; }
+.ctrl .lbl { color: var(--ink-3); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; }
+.seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: 6px; overflow: hidden; }
+.seg button { background: transparent; border: 0; border-right: 1px solid var(--line-2); padding: 7px 11px; cursor: pointer; color: var(--ink-2); min-height: 34px; }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: color-mix(in srgb, var(--cy) 18%, transparent); color: var(--ink); }
+.btn { background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 6px; padding: 7px 12px; cursor: pointer; min-height: 34px; text-decoration: none; display: inline-flex; align-items: center; color: var(--ink); }
+.btn:hover { border-color: var(--cy); }
+.btn:disabled { opacity: .5; cursor: wait; }
+.btn.pri { border-color: color-mix(in srgb, var(--cy) 60%, transparent); }
+
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; margin-top: 12px; min-width: 0; }
+.hd { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 14px 0; font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); }
+.hd .tag { letter-spacing: .04em; text-transform: none; }
+.bd { padding: 10px 14px 14px; }
+.sub { color: var(--ink-3); font-size: 11px; }
+
+/* the answer */
+.ans { padding: 16px; display: grid; gap: 12px; }
+.ans-top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.pill { font-family: var(--display); font-weight: 600; font-size: 34px; letter-spacing: .06em; line-height: 1; padding: 10px 18px 9px 14px; border-radius: 8px; border: 1px solid var(--line-2); display: inline-flex; align-items: center; gap: 10px; }
+.pill.long { color: var(--up); border-color: color-mix(in srgb, var(--up) 60%, transparent); background: color-mix(in srgb, var(--up) 10%, transparent); }
+.pill.short { color: var(--down); border-color: color-mix(in srgb, var(--down) 60%, transparent); background: color-mix(in srgb, var(--down) 10%, transparent); }
+.pill.wait { color: var(--ink-2); }
+.conf { display: grid; gap: 4px; }
+.conf .k { color: var(--ink-3); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; }
+.bars { display: flex; gap: 3px; align-items: flex-end; }
+.bars i { width: 9px; border-radius: 2px; background: var(--line-2); display: block; }
+.bars i.on { background: var(--cy); }
+.conf .v { font-size: 12px; color: var(--ink); }
+.say { font-size: 15px; line-height: 1.55; max-width: 62ch; }
+.say b { font-weight: 700; }
+.lv { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.lv > div { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--panel-2); min-width: 0; }
+.lv .k { display: block; color: var(--ink-3); font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; }
+.lv .v { display: block; font-size: 17px; font-weight: 700; margin-top: 2px; }
+.lv .s { display: block; font-size: 11px; color: var(--ink-2); }
+.odds { display: grid; gap: 6px; }
+.odds .split { display: flex; height: 10px; border-radius: 3px; overflow: hidden; gap: 2px; }
+.odds .split span { display: block; height: 100%; }
+.odds .txt { font-size: 12px; color: var(--ink-2); }
+.odds .txt b { color: var(--ink); }
+.small { font-size: 11.5px; color: var(--ink-3); }
+.pos { color: var(--up); } .neg { color: var(--down); }
+
+/* chart */
+.chart-hd { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 14px 0; }
+.chip { font-size: 10.5px; letter-spacing: .04em; padding: 3px 8px; border-radius: 4px; border: 1px solid var(--line-2); color: var(--ink-2); white-space: nowrap; }
+.chip.cy { border-color: color-mix(in srgb, var(--cy) 55%, transparent); color: var(--ink); }
+.chip.cy::before { content: '◆ '; color: var(--cy); }
+.cwrap { position: relative; height: 380px; margin: 6px 4px 4px; touch-action: pan-y; }
+@media (max-width: 640px) { .cwrap { height: 320px; } }
+#chart { width: 100%; height: 100%; display: block; }
+.tip { position: absolute; top: 8px; pointer-events: none; background: rgba(3, 6, 7, .92); border: 1px solid var(--line-2); border-radius: 6px; padding: 6px 8px; font-size: 11px; line-height: 1.45; white-space: nowrap; display: none; z-index: 2; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 0 14px 12px; font-size: 11px; color: var(--ink-2); }
+.legend i { display: inline-block; width: 14px; height: 8px; border-radius: 2px; margin-right: 6px; }
+
+/* tiles */
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+@media (max-width: 900px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
+.tile { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px 12px; min-width: 0; display: grid; gap: 8px; align-content: start; }
+.tile .t { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); display: flex; justify-content: space-between; gap: 6px; }
+.tile .big { font-size: 20px; font-weight: 700; line-height: 1.1; }
+.tile .row { display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; }
+.tile .row span:first-child { color: var(--ink-3); }
+.tile .row span:last-child { text-align: right; white-space: nowrap; }
+.tile .ex { font-size: 11px; color: var(--ink-3); line-height: 1.4; }
+.dotgrid { display: grid; grid-template-columns: repeat(20, 1fr); gap: 2px; max-width: 200px; }
+.dotgrid i { aspect-ratio: 1; border-radius: 50%; display: block; }
+.rounds { display: flex; gap: 4px; }
+.rounds span { flex: 1; text-align: center; font-size: 10px; border: 1px solid var(--line-2); border-radius: 4px; padding: 3px 0; color: var(--ink-3); }
+.rounds span.hit { color: var(--up); border-color: color-mix(in srgb, var(--up) 55%, transparent); }
+.rounds span.miss { color: var(--down); border-color: color-mix(in srgb, var(--down) 55%, transparent); }
+.rounds span.run { color: var(--cy); border-color: color-mix(in srgb, var(--cy) 45%, transparent); }
+.verdict { font-size: 11px; padding: 3px 8px; border-radius: 4px; border: 1px solid var(--line-2); justify-self: start; }
+.verdict.ok { border-color: color-mix(in srgb, var(--up) 60%, transparent); }
+.verdict.ok::before { content: '✓ '; color: var(--up); }
+.verdict.weak { border-color: color-mix(in srgb, var(--warn) 60%, transparent); }
+.verdict.weak::before { content: '! '; color: var(--warn); }
+.verdict.none { border-color: color-mix(in srgb, var(--down) 55%, transparent); }
+.verdict.none::before { content: '× '; color: var(--down); }
+
+/* btc + model + log */
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 900px) { .two { grid-template-columns: 1fr; gap: 0; } }
+.rowl { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+.rowl:last-child { border-bottom: 0; }
+.rowl span:first-child { color: var(--ink-2); }
+.rowl span:last-child { text-align: right; }
+.scen { display: grid; gap: 6px; margin-top: 8px; }
+.scen > div { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; font-size: 12px; }
+.scen .lab { color: var(--ink-2); }
+.mcard { font-size: 12px; }
+.mcard .rowl span:first-child { color: var(--ink-3); }
+.log { font-size: 11px; line-height: 1.75; color: var(--ink-2); overflow-x: auto; }
+.log .ln { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; white-space: nowrap; }
+.log .n { color: var(--ink-3); }
+.log .who { color: #c46bff; }
+.log .ok { color: var(--up); }
+.help { display: grid; gap: 8px; }
+.help p { color: var(--ink-2); max-width: 70ch; }
+.help b { color: var(--ink); }
+.prog { height: 8px; border-radius: 4px; background: var(--line-2); overflow: hidden; margin: 6px 0 2px; }
+.prog span { display: block; height: 100%; background: var(--cy); }
+.trust { display: grid; grid-template-columns: minmax(0, 1fr) 90px 44px; gap: 8px; align-items: center; font-size: 12px; padding: 3px 0; }
+.trust .nm { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trust .tr { height: 8px; border-radius: 3px; background: var(--line-2); overflow: hidden; }
+.trust .tr span { display: block; height: 100%; background: var(--cy); }
+.trust .pc { text-align: right; }
+.learn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; }
+@media (max-width: 640px) { .learn-grid { grid-template-columns: 1fr; } }
+footer { color: var(--ink-3); font-size: 11px; margin-top: 14px; max-width: 80ch; }
+.loading { padding: 22px 16px; color: var(--ink-3); }
+/* pattern advice + pattern/version cards */
+.padv { border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--line)); border-radius: 8px; padding: 9px 11px 10px; background: color-mix(in srgb, var(--warn) 5%, var(--panel-2)); display: grid; gap: 5px; }
+.padv .hd2 { display: flex; justify-content: space-between; gap: 8px; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--warn); }
+.padv .hd2 span:last-child { color: var(--ink-3); letter-spacing: .04em; text-transform: none; }
+.padv .nm { font-size: 14px; font-weight: 700; }
+.padv p { font-size: 12.5px; color: var(--ink-2); line-height: 1.5; }
+.padv p b { color: var(--ink); }
+.padv .rada { color: var(--ink); }
+.pv { display: inline-block; font-size: 10px; font-weight: 500; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line-2); margin-left: 6px; vertical-align: 1px; white-space: nowrap; }
+.pv.works { border-color: color-mix(in srgb, var(--up) 60%, transparent); color: var(--up); }
+.pv.weak, .pv.few { border-color: color-mix(in srgb, var(--warn) 55%, transparent); color: var(--warn); }
+.pv.reverse { border-color: color-mix(in srgb, var(--down) 55%, transparent); color: var(--down); }
+.ptab { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+.ptab th { text-align: left; font-weight: 500; color: var(--ink-3); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; padding: 4px 6px 4px 0; border-bottom: 1px solid var(--line-2); }
+.ptab td { padding: 5px 6px 5px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); vertical-align: top; }
+.ptab .r { text-align: right; white-space: nowrap; }
+.ptab tr.cur td { color: var(--cy); }
+.ptab tr.few td { opacity: .55; }
+.sub b { color: var(--ink-2); font-weight: 500; }
+.btn[disabled] { opacity: .5; }
+.hold { border: 1px solid color-mix(in srgb, var(--cy) 40%, var(--line)); border-radius: 8px; padding: 9px 11px 10px; background: color-mix(in srgb, var(--cy) 4%, var(--panel-2)); display: grid; gap: 5px; }
+.hold .hd2 { display: flex; justify-content: space-between; gap: 8px; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--cy); }
+.hold .hd2 span:last-child { color: var(--ink-3); letter-spacing: .04em; text-transform: none; }
+.hold p { font-size: 12.5px; color: var(--ink-2); line-height: 1.5; }
+.hold p b { color: var(--ink); }
+.posbox { display: grid; gap: 10px; }
+.pos-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.pstat { font-family: var(--display); font-weight: 600; font-size: 28px; letter-spacing: .05em; padding: 8px 14px 7px; border-radius: 8px; border: 1px solid var(--line-2); }
+.pstat.hold { color: var(--cy); border-color: color-mix(in srgb, var(--cy) 55%, transparent); }
+.pstat.good { color: var(--up); border-color: color-mix(in srgb, var(--up) 60%, transparent); background: color-mix(in srgb, var(--up) 10%, transparent); }
+.pstat.bad { color: var(--down); border-color: color-mix(in srgb, var(--down) 60%, transparent); background: color-mix(in srgb, var(--down) 10%, transparent); }
+.pstat.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 60%, transparent); background: color-mix(in srgb, var(--warn) 8%, transparent); }
+.posbox .say { flex: 1 1 160px; }
+.posbox .plan { font-size: 12.5px; color: var(--ink-2); line-height: 1.5; }
+.posbox .plan b { color: var(--ink); }
+.ent { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--ink-3); }
+.ent input { width: 110px; background: var(--panel-2); color: var(--ink); border: 1px solid var(--line-2); border-radius: 6px; padding: 7px 8px; font: inherit; font-size: 14px; }
+.trades { display: grid; gap: 2px; }
+.linkbtn { background: none; border: 0; padding: 0; color: var(--cy); font: inherit; text-decoration: underline; cursor: pointer; }
+[hidden] { display: none !important; }
+.toast { position: fixed; left: 50%; top: 10px; transform: translateX(-50%); z-index: 50; width: min(94vw, 520px); display: grid; gap: 3px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--panel); box-shadow: 0 10px 30px rgba(0,0,0,.5); font-size: 13px; }
+.toast b { font-family: var(--display); font-size: 18px; letter-spacing: .04em; }
+.toast.good { border-color: var(--up); } .toast.good b { color: var(--up); }
+.toast.bad { border-color: var(--down); } .toast.bad b { color: var(--down); }
+.toast.warn { border-color: var(--warn); } .toast.warn b { color: var(--warn); }
+.btnchip { background: transparent; cursor: pointer; font: inherit; font-size: 10.5px; }
+.btnchip[aria-pressed="true"] { border-color: color-mix(in srgb, var(--warn) 70%, transparent); color: var(--warn); }
+.lrn { margin-top: 12px; border: 1px solid color-mix(in srgb, var(--cy) 40%, var(--line)); border-radius: 8px; padding: 9px 11px 11px; background: color-mix(in srgb, var(--cy) 4%, var(--panel-2)); display: grid; gap: 6px; }
+.lrn p { font-size: 12.5px; color: var(--ink-2); line-height: 1.5; }
+.lrn p b { color: var(--ink); }
+.lrn-hd { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--cy); }
+.lrn-hd .sub { letter-spacing: 0; text-transform: none; }
+.acts2 { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.notes { display: grid; gap: 3px; font-size: 11.5px; color: var(--ink-2); }
+.notes b { color: var(--ink); font-weight: 500; }
+.spin { display: inline-block; width: 10px; height: 10px; border: 2px solid var(--cy); border-right-color: transparent; border-radius: 50%; margin-right: 6px; vertical-align: -1px; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="in">
+    <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="brand">SOL PREDIKCIA</span>
+    <span class="meta" id="meta">SOLUSDT · 15m</span>
+    <span class="live off" id="live">načítavam</span>
+    <span class="last" id="last"></span>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="alert" hidden></div>
+<main class="wrap">
+  <div id="notice"></div>
+
+  <div class="ctrl">
+    <span class="lbl">Sviečky</span>
+    <div class="seg" id="seg-iv" role="group" aria-label="Veľkosť sviečky">
+      <button type="button" id="iv-5m" data-iv="5m">5 min</button><button type="button" id="iv-15m" data-iv="15m">15 min</button><button type="button" id="iv-1h" data-iv="1h">1 hod</button><button type="button" id="iv-4h" data-iv="4h">4 hod</button>
+    </div>
+    <span class="lbl">Dopredu</span>
+    <div class="seg" id="seg-h" role="group" aria-label="Koľko sviečok dopredu">
+      <button type="button" id="h-12" data-h="12">12</button><button type="button" id="h-24" data-h="24">24</button><button type="button" id="h-48" data-h="48">48</button>
+    </div>
+    <button type="button" class="btn" id="refresh">Obnoviť</button>
+  </div>
+
+  <section class="card" id="answer" aria-live="polite"><div class="loading">Sťahujem sviečky SOL a BTC a počítam…</div></section>
+
+  <section class="card" id="c-pos" hidden></section>
+
+  <section class="card" id="c-gh" hidden></section>
+
+  <section class="card" aria-label="Graf: história a predikcia">
+    <div class="chart-hd" id="chart-hd"></div>
+    <div class="cwrap" id="cwrap"><canvas id="chart" role="img" aria-label="Sviečky SOL a predikcia ďalších sviečok"></canvas><div class="tip" id="tip"></div></div>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <div class="tiles">
+    <section class="tile" id="t-next"></section>
+    <section class="tile" id="t-paths"></section>
+    <section class="tile" id="t-acc"></section>
+    <section class="tile" id="t-reg"></section>
+  </div>
+
+  <section class="card" id="c-pat"><div class="hd"><span>Patterny · čo appka vidí v grafe</span><span class="tag" id="pat-tag"></span></div><div class="bd"></div></section>
+
+  <section class="card" id="c-learn"><div class="hd"><span>Učenie · ako sa appka zlepšuje</span><span class="tag" id="learn-tag"></span></div><div class="bd"></div></section>
+
+  <section class="card" id="c-ver"><div class="hd"><span>Verzie modelu · porovnanie každých 5 dní</span><span class="tag" id="ver-tag"></span></div><div class="bd"></div></section>
+
+  <div class="two">
+    <section class="card" id="c-btc"><div class="hd"><span>Bitcoin · vplyv na SOL</span><span class="tag" id="btc-tag"></span></div><div class="bd"></div></section>
+    <section class="card" id="c-model"><div class="hd"><span>Model</span><span class="tag" id="model-tag"></span></div><div class="bd mcard"></div></section>
+  </div>
+
+  <section class="card" id="c-log"><div class="hd"><span>Log</span><span class="tag" id="log-tag"></span></div><div class="bd"><div class="log" id="log"></div></div></section>
+
+  <section class="card" id="c-help"><div class="hd"><span>Ako to čítať · 30 sekúnd</span></div><div class="bd help">
+    <p><b>1. Najprv veľké slovo hore.</b> LONG = model čaká skôr rast. SHORT = skôr pokles. ČAKAŤ = nevie, neobchoduj podľa toho.</p>
+    <p><b>2. Potom istota.</b> Jedna či dve čiarky znamenajú slabý signál. Model sa mýli často, aj keď je istota vyššia.</p>
+    <p><b>3. Stop-loss a cieľ</b> sú návrh, kde obchod ukončiť so stratou a kde so ziskom. Pod nimi je šanca, čo príde skôr.</p>
+    <p><b>4. Graf:</b> vľavo skutočné sviečky, vpravo od čiary TERAZ predpoveď. Svetlé pásmo = kam cena dôjde s 80 % pravdepodobnosťou.</p>
+    <p><b>5. Bitcoin:</b> keď BTC prudko padá alebo rastie, SOL ide väčšinou s ním. Sleduj kartu Bitcoin.</p>
+    <p><b>6. Rada podľa patternu:</b> žltý rámik pod predpoveďou. Ukáže tvar, ktorý appka v grafe našla, jeho cieľ a stop. Hlavne ukáže, ako často v tvojich dátach naozaj vyšiel. Tlačidlo <b>Show pattern</b> pri grafe patterny v grafe ukáže, druhé kliknutie ich skryje.</p>
+    <p><b>7. Patterny a model:</b> hlavná predpoveď počíta ako doteraz, bez patternov. Každých 5 dní appka zapíše, ako patterny vyšli. Tlačidlo <b>Učenie patternu</b> otestuje, či by s nimi model predpovedal lepšie, a pridá ich len vtedy, keď áno.</p>
+    <p><b>8. Kedy predať:</b> pri LONG alebo SHORT appka ukáže, dokedy najdlhšie držať a kde je cieľ a stop. Keď ťukneš „Otvoril som…“, karta Moja pozícia ti potom hovorí DRŽAŤ alebo PREDAŤ a ozve sa zvukom.</p>
+    <p id="help-srv" hidden><b>9. Server:</b> appka beží na tvojom serveri nonstop, aj keď je táto stránka zatvorená. Každých pár sekúnd pozrie cenu, po každej sviečke prepočíta model, zapíše predpoveď a neskôr jej výsledok, raz za 5 dní porovná verzie a zapíše denník patternov. Pri signáli aj pri čase na predaj pošle notifikáciu do appky ntfy. Karta <b>Server</b> ukáže, že beží, a tlačidlom <b>Kopírovať diagnostiku</b> skopíruješ správu pre Clauda, keby niečo nešlo. Na plochu iPhonu si ju pridáš cez Zdieľať → Pridať na plochu.</p>
+    <p id="help-gh" hidden><b>9. GitHub:</b> táto stránka je tá istá appka. Na GitHube beží každých asi 5 minút aj vtedy, keď je zatvorená: doplní sviečky, prepočíta model, zapíše predpovede, raz za 5 dní porovná verzie a zapíše denník patternov a pri signáli pošle notifikáciu. Karta <b>GitHub</b> ukáže posledný beh a signál poslaný na mobil. Učenie patternu a porovnanie hneď spustíš na GitHube cez <b>Run workflow</b>. Na ploche iPhonu si ju pridáš cez Zdieľať → Pridať na plochu.</p>
+    <p><a class="btn pri" id="manual" href="https://claude.ai/artifact/Ccsx8D677kpmtZb4Ld1x4P" target="_blank" rel="noopener">Celý návod pre začiatočníkov</a></p>
+  </div></section>
+
+  <footer>Nie je to finančné poradenstvo. Predpoveď je odhad z minulých dát; o obchode a riziku rozhoduješ ty. Dáta: verejné ceny z búrz (Binance, prípadne Crypto.com, Coinbase alebo Bybit), bez účtu a bez API kľúča.</footer>
+</main>
+
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
